@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI Tracker 2026 - Realtime Firebase</title>
+    <style>
+        /* CSS ORIGINALE INVARIATO */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding-bottom: 20px;
+        }
+        .container { max-width: 100%; margin: 0; background: white; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); color: white; padding: 20px 15px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .header h1 { font-size: 1.4em; margin-bottom: 5px; }
+        .status-bar { background: #e7f3ff; color: #007bff; padding: 12px 15px; text-align: center; font-weight: 600; font-size: 0.9em; border-bottom: 2px solid #007bff; }
+        .tab-container { display: flex; background: #f8f9fa; border-bottom: 2px solid #dee2e6; }
+        .tab { flex: 1; padding: 15px 10px; text-align: center; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; font-size: 0.9em; }
+        .tab.active { background: white; border-bottom-color: #007bff; color: #007bff; }
+        .filiale-content { display: none; }
+        .filiale-content.active { display: block; }
+        .periodo-selector { display: flex; background: #fff; padding: 10px; gap: 6px; border-bottom: 1px solid #dee2e6; overflow-x: auto; }
+        .periodo-btn { flex: 1; min-width: 60px; padding: 12px 8px; background: #e9ecef; border: none; border-radius: 8px; font-weight: 600; font-size: 0.75em; cursor: pointer; color: #495057; }
+        .periodo-btn.active { background: #007bff; color: white; }
+        .totale { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; padding: 25px 15px; text-align: center; }
+        .totale-label { font-size: 0.95em; opacity: 0.95; margin-bottom: 8px; font-weight: 600; }
+        .totale-score { font-size: 3em; font-weight: 700; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .section { padding: 15px; }
+        .nuova-operazione { background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); border-radius: 15px; padding: 20px 15px; margin-bottom: 20px; border: 2px dashed #007bff; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .form-group input, .form-group select { width: 100%; padding: 15px 12px; border: 2px solid #ced4da; border-radius: 10px; font-size: 16px; }
+        .btn-add { background: #007bff; color: white; width: 100%; padding: 18px; font-size: 1.15em; font-weight: 700; border: none; border-radius: 12px; cursor: pointer; }
+        .kpi-card { background: white; border: 2px solid #dee2e6; border-radius: 12px; padding: 18px 15px; margin-bottom: 15px; }
+        .progress-bar { width: 100%; height: 10px; background: #e9ecef; border-radius: 10px; margin-top: 12px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 10px; transition: width 0.5s ease; }
+        .operation-item { background: #f8f9fa; padding: 10px 12px; margin-bottom: 8px; border-radius: 8px; font-size: 0.85em; display: flex; justify-content: space-between; align-items: center; }
+        .operation-delete { background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+        @media (min-width: 768px) { .container { max-width: 800px; margin: 20px auto; border-radius: 15px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.2); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 KPI TRACKER 2026</h1>
+            <p>Sincronizzazione Realtime Firebase</p>
+        </div>
+
+        <div id="connection-status" class="status-bar">⏳ Connessione al database...</div>
+
+        <div class="tab-container">
+            <div class="tab active" onclick="switchTab('ancona')">🏦 ANCONA</div>
+            <div class="tab" onclick="switchTab('montemarciano')">🏦 MONTEMARCIANO</div>
+        </div>
+
+        <div id="ancona-content" class="filiale-content active">
+            <div class="periodo-selector">
+                <button class="periodo-btn active" onclick="switchPeriodo('ancona', 1)">1° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('ancona', 2)">2° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('ancona', 3)">3° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('ancona', 4)">4° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('ancona', 'anno')">ANNO</button>
+            </div>
+            <div class="totale">
+                <div class="totale-label">Punteggio Totale</div>
+                <div class="totale-score"><span id="ancona-score">0.0</span>/100</div>
+            </div>
+            <div class="section">
+                <div class="nuova-operazione">
+                    <h3>➕ Nuova Operazione</h3>
+                    <div class="form-group"><label>📅 Data</label><input type="date" id="ancona-data"></div>
+                    <div class="form-group"><label>👤 Cliente</label><input type="text" id="ancona-cliente" placeholder="Nome cliente"></div>
+                    <div class="form-group"><label>📊 KPI</label><select id="ancona-kpi"><option value="">Seleziona...</option></select></div>
+                    <div class="form-group"><label>💰 Importo (€)</label><input type="number" id="ancona-importo" step="0.01" placeholder="0.00"></div>
+                    <button class="btn-add" onclick="handleAddOperation('ancona')">✓ Aggiungi Operazione</button>
+                </div>
+                <div id="ancona-kpis"></div>
+            </div>
+        </div>
+
+        <div id="montemarciano-content" class="filiale-content">
+            <div class="periodo-selector">
+                <button class="periodo-btn active" onclick="switchPeriodo('montemarciano', 1)">1° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('montemarciano', 2)">2° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('montemarciano', 3)">3° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('montemarciano', 4)">4° TRIM</button>
+                <button class="periodo-btn" onclick="switchPeriodo('montemarciano', 'anno')">ANNO</button>
+            </div>
+            <div class="totale">
+                <div class="totale-label">Punteggio Totale</div>
+                <div class="totale-score"><span id="montemarciano-score">0.0</span>/100</div>
+            </div>
+            <div class="section">
+                <div class="nuova-operazione">
+                    <h3>➕ Nuova Operazione</h3>
+                    <div class="form-group"><label>📅 Data</label><input type="date" id="montemarciano-data"></div>
+                    <div class="form-group"><label>👤 Cliente</label><input type="text" id="montemarciano-cliente" placeholder="Nome cliente"></div>
+                    <div class="form-group"><label>📊 KPI</label><select id="montemarciano-kpi"><option value="">Seleziona...</option></select></div>
+                    <div class="form-group"><label>💰 Importo (€)</label><input type="number" id="montemarciano-importo" step="0.01" placeholder="0.00"></div>
+                    <button class="btn-add" onclick="handleAddOperation('montemarciano')">✓ Aggiungi Operazione</button>
+                </div>
+                <div id="montemarciano-kpis"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCuOTaO2-GFPWVk7SHRCy65jyEhXwQWIC4",
+            authDomain: "kpi-ancona-montemarciano.firebaseapp.com",
+            databaseURL: "https://kpi-ancona-montemarciano-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "kpi-ancona-montemarciano",
+            storageBucket: "kpi-ancona-montemarciano.firebasestorage.app",
+            messagingSenderId: "164133653724",
+            appId: "1:164133653724:web:42b8e6705cd3e7d9cc7819"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- Logica Dati e Budget ---
+        const budgetData = {
+            ancona: {
+                "RACCOLTA DIRETTA": { trimestre: null, annuale: null, peso: 15 },
+                "RACCOLTA GESTITA NETTA": { trimestre: 215880, annuale: 863520, peso: 10 },
+                "POLIZZE VITA PREVIDENZA": { trimestre: 62000, annuale: 248000, peso: 7.5 },
+                "PRESTITI PERSONALI": { trimestre: 58800, annuale: 235200, peso: 5 },
+                "PRESTIPAY": { trimestre: 97600, annuale: 390400, peso: 5 },
+                "CDQ": { trimestre: 22000, annuale: 88000, peso: 5 },
+                "MUTUI PRIVATI": { trimestre: 424000, annuale: 1696000, peso: 5 },
+                "CHIROGRAFARI E MUTUI": { trimestre: 520000, annuale: 2080000, peso: 7.5 },
+                "IMPIEGHI A VISTA": { trimestre: null, annuale: null, peso: 7.5 },
+                "CPI": { trimestre: 15600, annuale: 62400, peso: 15 },
+                "DANNI TCM AUTO": { trimestre: 5920, annuale: 23680, peso: 10 },
+                "CONTI CORRENTI NETTI": { trimestre: 12, annuale: 48, peso: 5 }
+            },
+            montemarciano: {
+                "RACCOLTA DIRETTA": { trimestre: null, annuale: null, peso: 15 },
+                "RACCOLTA GESTITA NETTA": { trimestre: 88701, annuale: 354804, peso: 10 },
+                "POLIZZE VITA PREVIDENZA": { trimestre: 60400, annuale: 241600, peso: 7.5 },
+                "PRESTITI PERSONALI": { trimestre: 36800, annuale: 147200, peso: 5 },
+                "PRESTIPAY": { trimestre: 45120, annuale: 180480, peso: 5 },
+                "CDQ": { trimestre: 22000, annuale: 88000, peso: 5 },
+                "MUTUI PRIVATI": { trimestre: 222800, annuale: 891200, peso: 5 },
+                "CHIROGRAFARI E MUTUI": { trimestre: 120000, annuale: 480000, peso: 7.5 },
+                "IMPIEGHI A VISTA": { trimestre: null, annuale: null, peso: 7.5 },
+                "CPI": { trimestre: 11600, annuale: 46400, peso: 15 },
+                "DANNI TCM AUTO": { trimestre: 5800, annuale: 23200, peso: 10 },
+                "CONTI CORRENTI NETTI": { trimestre: 6, annuale: 24, peso: 5 }
+            }
+        };
+
+        let kpiData = { ancona: {}, montemarciano: {} };
+        let currentPeriodo = { ancona: 1, montemarciano: 1 };
+
+        // Inizializza struttura kpiData
+        Object.keys(budgetData.ancona).forEach(k => kpiData.ancona[k] = { operations: [] });
+        Object.keys(budgetData.montemarciano).forEach(k => kpiData.montemarciano[k] = { operations: [] });
+
+        // --- Funzioni Globali ---
+        window.switchTab = function(filiale) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.filiale-content').forEach(c => c.classList.remove('active'));
+            const idx = filiale === 'ancona' ? 0 : 1;
+            document.querySelectorAll('.tab')[idx].classList.add('active');
+            document.getElementById(filiale + '-content').classList.add('active');
+        };
+
+        window.switchPeriodo = function(filiale, periodo) {
+            currentPeriodo[filiale] = periodo;
+            const buttons = document.querySelectorAll(`#${filiale}-content .periodo-btn`);
+            buttons.forEach(b => b.classList.remove('active'));
+            const index = periodo === 'anno' ? 4 : periodo - 1;
+            buttons[index].classList.add('active');
+            updateUI(filiale);
+        };
+
+        // Funzione per capire il trimestre di una data
+        function getTrimestre(dateStr) {
+            const month = new Date(dateStr).getMonth() + 1;
+            return Math.ceil(month / 3);
+        }
+
+        // --- FIREBASE SYNC ---
+        const kpiRef = ref(db, 'kpiData');
+
+        // Ascolta cambiamenti dal database
+        onValue(kpiRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                // Uniamo i dati del DB con la struttura base (per evitare errori se mancano KPI)
+                ['ancona', 'montemarciano'].forEach(f => {
+                    Object.keys(budgetData[f]).forEach(k => {
+                        kpiData[f][k].operations = (data[f] && data[f][k] && data[f][k].operations) ? data[f][k].operations : [];
+                    });
+                });
+            }
+            document.getElementById('connection-status').textContent = "✅ Database Sincronizzato";
+            updateUI('ancona');
+            updateUI('montemarciano');
+        });
+
+        async function syncToFirebase() {
+            try {
+                await set(kpiRef, kpiData);
+            } catch (e) {
+                alert("Errore nel salvataggio! Controlla le regole di Firebase.");
+                console.error(e);
+            }
+        }
+
+        // --- LOGICA UI ---
+        function updateUI(filiale) {
+            const container = document.getElementById(filiale + '-kpis');
+            container.innerHTML = '';
+            let punteggioTotale = 0;
+            const p = currentPeriodo[filiale];
+
+            Object.keys(budgetData[filiale]).forEach(kpiName => {
+                const budgetInfo = budgetData[filiale][kpiName];
+                const target = p === 'anno' ? budgetInfo.annuale : budgetInfo.trimestre;
+                
+                // Filtra operazioni per periodo
+                const ops = kpiData[filiale][kpiName].operations.filter(o => {
+                    if (p === 'anno') return true;
+                    return getTrimestre(o.data) === p;
+                });
+
+                const totaleKpi = ops.reduce((sum, o) => sum + o.importo, 0);
+                
+                let percentuale = 0;
+                let puntiKpi = 0;
+
+                if (target === null || target === 0) {
+                    // KPI senza budget (es. Raccolta Diretta)
+                    percentuale = totaleKpi > 0 ? 100 : 0;
+                    puntiKpi = totaleKpi > 0 ? budgetInfo.peso : 0;
+                } else {
+                    percentuale = Math.min((totaleKpi / target) * 100, 100);
+                    puntiKpi = (percentuale / 100) * budgetInfo.peso;
+                }
+
+                punteggioTotale += puntiKpi;
+
+                // Render Card
+                const card = document.createElement('div');
+                card.className = 'kpi-card';
+                card.innerHTML = `
+                    <h4>${kpiName} <span class="badge-peso">${budgetInfo.peso}pt</span></h4>
+                    <p>Obiettivo: <strong>${target ? target.toLocaleString() : 'N/D'} €</strong></p>
+                    <p>Raggiunto: <span class="kpi-highlight">${totaleKpi.toLocaleString()} €</span> (${percentuale.toFixed(1)}%)</p>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${percentuale}%; background: ${percentuale >= 100 ? '#28a745' : '#007bff'}"></div>
+                    </div>
+                    <div class="operations-list">
+                        ${ops.map(o => `
+                            <div class="operation-item">
+                                <span><strong>${o.data}</strong> - ${o.cliente}</span>
+                                <div>
+                                    <span class="operation-amount">+${o.importo.toLocaleString()}€</span>
+                                    <button class="operation-delete" onclick="window.removeOperation('${filiale}', '${kpiName}', ${o.id})">🗑️</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById(filiale + '-score').textContent = punteggioTotale.toFixed(1);
+        }
+
+        // Funzioni per aggiungere/rimuovere
+        window.handleAddOperation = function(filiale) {
+            const data = document.getElementById(filiale + '-data').value;
+            const cliente = document.getElementById(filiale + '-cliente').value.trim();
+            const kpi = document.getElementById(filiale + '-kpi').value;
+            const importo = parseFloat(document.getElementById(filiale + '-importo').value);
+
+            if (!data || !cliente || !kpi || isNaN(importo)) {
+                alert('⚠️ Compila tutti i campi!');
+                return;
+            }
+
+            kpiData[filiale][kpi].operations.push({ id: Date.now(), data, cliente, importo });
+            
+            // Reset form
+            document.getElementById(filiale + '-cliente').value = '';
+            document.getElementById(filiale + '-importo').value = '';
+            
+            syncToFirebase();
+        };
+
+        window.removeOperation = function(filiale, kpi, id) {
+            if(confirm("Eliminare questa operazione?")) {
+                kpiData[filiale][kpi].operations = kpiData[filiale][kpi].operations.filter(o => o.id !== id);
+                syncToFirebase();
+            }
+        };
+
+        // Inizializzazione select
+        ['ancona', 'montemarciano'].forEach(f => {
+            const sel = document.getElementById(f + '-kpi');
+            Object.keys(budgetData[f]).forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = k; opt.textContent = k; sel.appendChild(opt);
+            });
+            document.getElementById(f + '-data').value = new Date().toISOString().split('T')[0];
+        });
+
+    </script>
+</body>
+</html>
